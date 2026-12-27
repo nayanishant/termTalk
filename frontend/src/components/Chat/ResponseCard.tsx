@@ -5,20 +5,37 @@ import rehypeHighlight from "rehype-highlight";
 import { Components } from "react-markdown";
 import "highlight.js/styles/github.css";
 
+import type { Source } from "@/hooks/useApiActions";
+
 interface ResponseCardProps {
   role: "user" | "ai" | "error";
   message: string;
-  source?: string;
-  page?: string | null;
+  sources?: Source[];
 }
 
-const ResponseCard = ({ role, message, source, page }: ResponseCardProps) => {
+const formatSources = (sources: Source[]): string => {
+  const byFile = new Map<string, number[]>();
+  for (const { source, page } of sources) {
+    const pages = byFile.get(source) ?? [];
+    if (page !== null && page !== undefined && !pages.includes(page)) pages.push(page);
+    byFile.set(source, pages);
+  }
+  return Array.from(byFile.entries())
+    .map(([file, pages]) =>
+      pages.length
+        ? `${file}, ${pages.length > 1 ? "pages" : "page"} ${[...pages].sort((a, b) => a - b).join(", ")}`
+        : file
+    )
+    .join("; ");
+};
+
+const ResponseCard = ({ role, message, sources }: ResponseCardProps) => {
   const isUser = role === "user";
   const isError = role === "error";
 
   const components: Components = {
     a: (props) => (
-      <a {...props} className="text-blue-500 underline" target="_blank" />
+      <a {...props} className="text-blue-500 underline" target="_blank" rel="noopener noreferrer" />
     ),
     code: ({ inline, className, children, ...props }: React.HTMLAttributes<HTMLElement> & { inline?: boolean }) =>
       !inline ? (
@@ -56,9 +73,9 @@ const ResponseCard = ({ role, message, source, page }: ResponseCardProps) => {
           {message}
         </ReactMarkdown>
 
-        {source && page && !isUser && !isError && (
+        {!isUser && !isError && sources && sources.length > 0 && (
           <div className="text-xs text-gray-500 mt-1">
-            📄 Source: {source}, Page: {page ?? "N/A"}
+            📄 Sources: {formatSources(sources)}
           </div>
         )}
       </div>

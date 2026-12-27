@@ -4,15 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import FileUploadCard from "@/components/AllDocuments/FileUploadCard";
 import { FileText, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useApiActions } from "@/hooks/useApiActions";
+import { IFile, useApiActions } from "@/hooks/useApiActions";
 import { toast } from "sonner";
-
-interface IFile {
-  id: number;
-  uid: string;
-  name: string;
-  status: string;
-}
 
 const Documents = () => {
   const [files, setFiles] = useState<IFile[]>([]);
@@ -26,8 +19,8 @@ const Documents = () => {
       if (result.error) {
         setError(result.error);
         setFiles([]);
-      } else if (result.data) {
-        setFiles(result.data);
+      } else {
+        setFiles(result.data ?? []);
         setError(null);
       }
     } catch {
@@ -40,10 +33,16 @@ const Documents = () => {
     fetchFiles();
     const intervalId = setInterval(fetchFiles, 10000);
     return () => clearInterval(intervalId);
-  }, []);
+  }, [fetchFiles]);
 
-  const handleCardClick = (id: string) => {
-    router.push(`/chat/${id}`);
+  const handleCardClick = (file: IFile) => {
+    if (file.status === "Completed") {
+      router.push(`/chat/${file.uid}`);
+    } else if (file.status === "Failed") {
+      toast.error("This document could not be processed. Delete it and try another PDF.");
+    } else {
+      toast.info("This document is still being processed. Try again in a moment.");
+    }
   };
 
   const onDeleteFile = async (fileUId: string) => {
@@ -51,7 +50,9 @@ const Documents = () => {
 
     if (response.error) {
       toast.error(response.error);
-    } else toast.success(response.message);
+      return;
+    }
+    toast.success(response.message ?? "File deleted");
     setFiles((prev) => prev.filter((f) => f.uid !== fileUId));
   };
 
@@ -62,10 +63,11 @@ const Documents = () => {
         files.map((file) => (
           <div
             key={file.id}
-            onClick={() => handleCardClick(file.uid)}
-            className="group bg-background-color rounded-3xl border-card-color cursor-pointer border-[2px] w-full max-w-[16rem] sm:max-w-[18rem] md:max-w-[20rem] lg:max-w-[24rem] aspect-square flex flex-col items-center justify-center text-center max-h-96 transition-transform duration-300 ease-in-out hover:-translate-y-0.5"
+            onClick={() => handleCardClick(file)}
+            className="group relative bg-background-color rounded-3xl border-card-color cursor-pointer border-[2px] w-full max-w-[16rem] sm:max-w-[18rem] md:max-w-[20rem] lg:max-w-[24rem] aspect-square flex flex-col items-center justify-center text-center max-h-96 transition-transform duration-300 ease-in-out hover:-translate-y-0.5"
           >
             <button
+              aria-label={`Delete ${file.name}`}
               onClick={(e) => {
                 e.stopPropagation();
                 onDeleteFile(file.uid);
@@ -113,11 +115,18 @@ const Documents = () => {
                   group-hover:translate-y-0 
                   transition-all duration-500 ease-in-out delay-150 group-hover:delay-0"
             >
-              Unlock T&C Insights – Click to Chat!
+              {file.status === "Completed"
+                ? "Unlock T&C Insights – Click to Chat!"
+                : "Available once processing completes"}
             </div>
           </div>
         ))}
 
+      {!error && files.length === 0 && (
+        <p className="text-card-color text-sm flex justify-center items-end">
+          No files yet. Upload a PDF to get started.
+        </p>
+      )}
       {error && (
         <p className="text-red-500 text-sm flex justify-center items-end px-86">
           {error}

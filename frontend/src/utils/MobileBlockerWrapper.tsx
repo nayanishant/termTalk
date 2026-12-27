@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import MobileBlocker from "@/components/MobileBlocker";
 
+const MIN_WIDTH = 768;
+
 export default function MobileBlockerWrapper({
   children,
 }: {
@@ -12,7 +14,7 @@ export default function MobileBlockerWrapper({
 
   useEffect(() => {
     const handleResize = () => {
-      setIsMobile(window.innerWidth < 1024);
+      setIsMobile(window.innerWidth < MIN_WIDTH);
     };
 
     handleResize();

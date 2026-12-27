@@ -1,0 +1,15 @@
+.env
+.env.*
+.flaskenv
+.venv/
+venv/
+__pycache__/
+*.pyc
+uploads/
+chroma/
+chroma_db/
+tests/
+.pytest_cache/
+.DS_Store
+Dockerfile
+.dockerignore

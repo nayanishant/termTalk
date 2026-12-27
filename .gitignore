@@ -1,5 +1,6 @@
 /backend/uploads
 /backend/chroma_db
+/backend/chroma
 /backend/.env
 # Python
 *.pyc

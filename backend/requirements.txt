@@ -9,3 +9,5 @@ langchain_google_genai
 pypdf
 flask_apscheduler
 gunicorn
+# chromadb's default embedding model calls Tokenizer.enable_truncation, which tokenizers 1.x removed.
+tokenizers<1

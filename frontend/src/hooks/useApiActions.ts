@@ -1,10 +1,26 @@
 import api_url from "@/utils/api";
 import { AxiosError } from "axios";
 
+export interface Source {
+  source: string;
+  page: number | null;
+}
+
+export interface HistoryMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface IFile {
+  id: number;
+  uid: string;
+  name: string;
+  status: "Uploaded" | "Processing" | "Completed" | "Failed" | string;
+}
+
 interface ChatResponse {
   answer?: string;
-  source?: string;
-  page?: string | null;
+  sources?: Source[];
   error?: string;
 }
 
@@ -13,116 +29,77 @@ interface ApiError {
   error?: string;
 }
 
-export const useApiActions = () => {
-  const handleGetFile = async () => {
-    try {
-      const response = await api_url.get("/files");
-      const data = response.data;
-
-      if (!data || data.length === 0) {
-        return { error: "No files found. Please upload a file." };
-      }
-
-      return { data };
-    } catch (error) {
-      const err = error as AxiosError<ApiError | string>;
-      let errorMessage = "Something went wrong while fetching files.";
-
-      if (err.response?.data) {
-        if (typeof err.response.data === "string") {
-          errorMessage = err.response.data;
-        } else if (err.response.data.message) {
-          errorMessage = err.response.data.message;
-        }
-      }
-
-      return { error: errorMessage };
-    }
-  };
-
-  const handleDeleteFile = async (fileUId: string) => {
-    try {
-      const response = await api_url.delete(`/delete-file/${fileUId}`);
-      return response.data;
-    } catch (error) {
-      const err = error as AxiosError<ApiError>;
-      return { error: err.response?.data?.error || err.message };
-    }
-  };
-
-  const handleUploadFile = async (file: File) => {
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const response = await api_url.post("/upload", formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
-
-      return { data: response.data };
-    } catch (error) {
-      const err = error as AxiosError<ApiError | string>;
-      let errorMessage = "Something went wrong while uploading the file.";
-
-      if (err.response?.data) {
-        if (typeof err.response.data === "string") {
-          errorMessage = err.response.data;
-        } else if (err.response.data.error) {
-          errorMessage = err.response.data.error;
-        } else if (err.response.data.message) {
-          errorMessage = err.response.data.message;
-        }
-      }
-
-      return { error: errorMessage };
-    }
-  };
-
-  const handleChat = async (
-    question: string,
-    file_uid: string,
-    onMessage: (msg: string, source?: string, page?: string | null) => void,
-    onDone?: () => void,
-    onError?: (err: string) => void
-  ) => {
-    if (!question.trim()) {
-      onError?.('Missing or empty "question" field');
-      return;
-    }
-    if (!file_uid.trim()) {
-      onError?.('Missing or empty "file_uid" field');
-      return;
-    }
-
-    try {
-      const response = await api_url.post("/chat", { question, file_uid });
-      const { answer, source, page, error } = response.data as ChatResponse;
-
-      if (error) {
-        onError?.(error);
-      } else if (answer) {
-        onMessage(answer, source, page);
-      } else {
-        onError?.("No answer received from server");
-      }
-
-      onDone?.();
-    } catch (error) {
-      const err = error as AxiosError<ApiError>;
-      onError?.(
-        err.response?.data?.error ||
-          err.message ||
-          `Failed to process query for file_uid ${file_uid}`
-      );
-    }
-  };
-
-  return {
-    handleGetFile,
-    handleDeleteFile,
-    handleUploadFile,
-    handleChat,
-  };
+const errorMessage = (error: unknown, fallback: string): string => {
+  const err = error as AxiosError<ApiError | string>;
+  const data = err.response?.data;
+  if (typeof data === "string" && data.trim()) return data;
+  if (data && typeof data === "object") {
+    if (data.error) return data.error;
+    if (data.message) return data.message;
+  }
+  return err.message || fallback;
 };
+
+const handleGetFile = async (): Promise<{ data?: IFile[]; error?: string }> => {
+  try {
+    const response = await api_url.get<IFile[]>("/files");
+    return { data: response.data };
+  } catch (error) {
+    return { error: errorMessage(error, "Something went wrong while fetching files.") };
+  }
+};
+
+const handleDeleteFile = async (
+  fileUId: string
+): Promise<{ message?: string; error?: string }> => {
+  try {
+    const response = await api_url.delete(`/delete-file/${fileUId}`);
+    return { message: response.data?.message };
+  } catch (error) {
+    return { error: errorMessage(error, "Something went wrong while deleting the file.") };
+  }
+};
+
+const handleUploadFile = async (
+  file: File
+): Promise<{ message?: string; error?: string }> => {
+  try {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await api_url.post("/upload", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return { message: response.data?.message };
+  } catch (error) {
+    return { error: errorMessage(error, "Something went wrong while uploading the file.") };
+  }
+};
+
+const handleChat = async (
+  question: string,
+  file_uid: string,
+  history: HistoryMessage[]
+): Promise<{ answer?: string; sources?: Source[]; error?: string }> => {
+  if (!question.trim()) return { error: 'Missing or empty "question" field' };
+  if (!file_uid.trim()) return { error: 'Missing or empty "file_uid" field' };
+
+  try {
+    const response = await api_url.post<ChatResponse>("/chat", {
+      question,
+      file_uid,
+      history,
+    });
+    const { answer, sources, error } = response.data;
+    if (error) return { error };
+    if (!answer) return { error: "No answer received from server" };
+    return { answer, sources: sources ?? [] };
+  } catch (error) {
+    return { error: errorMessage(error, "Failed to process your question.") };
+  }
+};
+
+const actions = { handleGetFile, handleDeleteFile, handleUploadFile, handleChat };
+
+// The actions hold no state, so the same object is returned every render
+// (safe to use in effect and callback dependency lists).
+export const useApiActions = () => actions;

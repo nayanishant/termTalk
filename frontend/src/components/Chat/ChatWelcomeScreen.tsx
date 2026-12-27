@@ -8,12 +8,12 @@ const promptExampleData: Array<{ heading: string; prompt: string }> = [
   {
     heading: "Extract and Explain Specific Clause",
     prompt:
-      "Please extract the section of the Terms and Conditions related to user data privacy and explain in simple language what it means for me as a user. Include any specific obligations I have to protect my data.",
+      "Please extract the section of the Terms and Conditions related to user data privacy and explain in simple language what it means for me as a user. Include any obligations this document places on me.",
   },
   {
-    heading: "Compare and Analyze Termination Terms",
+    heading: "Summarize Termination Terms",
     prompt:
-      "Compare the termination clauses in this T&C with standard industry practices for online services. Highlight any unusual terms and explain their implications for me as a user.",
+      "Summarize the termination clauses in this document: when can either side end the agreement, what notice is required, and what happens to my account, data and payments afterwards?",
   },
 ];
 

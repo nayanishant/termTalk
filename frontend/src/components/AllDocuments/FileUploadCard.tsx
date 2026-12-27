@@ -3,13 +3,10 @@
 import { useRef, useState } from "react";
 import { UploadCloud } from "lucide-react";
 import { Button } from "../ui/button";
-import api_url from "@/utils/api";
+import { useApiActions } from "@/hooks/useApiActions";
 import { toast } from "sonner";
 
-interface ErrorResponse {
-  error?: string;
-  message?: string;
-}
+const MAX_BYTES = 16 * 1024 * 1024;
 
 const FileUploadCard = ({
   onUploadSuccess,
@@ -18,52 +15,31 @@ const FileUploadCard = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
+  const { handleUploadFile } = useApiActions();
 
-const handleUploadFile = async (file: File) => {
-  setLoading(true);
-  try {
-    const formData = new FormData();
-    formData.append("file", file);
-
-    const response = await api_url.post("/upload", formData, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
-
-    toast.success(response.data.message);
-
-    if (onUploadSuccess) onUploadSuccess();
-
-    return { data: response.data };
-  } catch (err) {
-    let errorMessage = "Something went wrong while uploading the file.";
-
-    const error = err as { response?: { data?: ErrorResponse | string } };
-
-    if (error.response?.data) {
-      if (typeof error.response.data === "string") {
-        errorMessage = error.response.data;
-      } else if (error.response.data.error) {
-        errorMessage = error.response.data.error;
-      } else if (error.response.data.message) {
-        errorMessage = error.response.data.message;
-      }
+  const upload = async (file: File) => {
+    if (file.size > MAX_BYTES) {
+      toast.error("File is too large (max 16 MB)");
+      return;
     }
-
-    toast.error(errorMessage);
-    return { error: errorMessage };
-  } finally {
-    setLoading(false);
-  }
-};
-
-  const handleButtonClick = () => {
-    fileInputRef.current?.click();
+    setLoading(true);
+    try {
+      const result = await handleUploadFile(file);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(result.message ?? "File uploaded");
+      onUploadSuccess?.();
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      await handleUploadFile(file);
+      await upload(file);
       e.target.value = "";
     }
   };
@@ -87,12 +63,12 @@ const handleUploadFile = async (file: File) => {
           className={`bg-card-color text-card-text-color px-3 py-4 shadow-[10px_10px_30px_rgba(0,_0,_0,_0.25)] text-center w-60 rounded-lg cursor-pointer transform transition-transform duration-300 ease-in-out hover:-translate-y-0.5 ${
             loading ? "opacity-50 cursor-not-allowed" : ""
           }`}
-          onClick={handleButtonClick}
+          onClick={() => fileInputRef.current?.click()}
         >
           {loading ? "Uploading..." : "Browse File"}
         </Button>
         <p className="text-xs text-card-color font-medium">
-          Supported Format: PDF
+          Supported Format: PDF (max 16 MB)
         </p>
       </div>
     </div>

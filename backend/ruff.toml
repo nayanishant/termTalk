@@ -1,0 +1,2 @@
+# Makes backend/ the project root so local modules (rag, database) sort as first-party.
+src = ["."]
